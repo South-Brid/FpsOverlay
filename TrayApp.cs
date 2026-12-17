@@ -36,7 +36,7 @@ sealed class TrayApp : ApplicationContext
 
         _tray = new NotifyIcon
         {
-            Icon = MakeIcon(),
+            Icon = new Icon(typeof(TrayApp), "App.ico"),
             Text = _isAdmin ? "性能悬浮窗" : "性能悬浮窗（非管理员，CPU 温度和功耗不可用）",
             Visible = true,
             ContextMenuStrip = BuildMenu(),
@@ -53,24 +53,6 @@ sealed class TrayApp : ApplicationContext
     }
 
     // ---------- 托盘 ----------
-
-    static Icon MakeIcon()
-    {
-        using var bmp = new Bitmap(32, 32);
-        using (var g = Graphics.FromImage(bmp))
-        {
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            g.Clear(Color.Transparent);
-            using var bg = new SolidBrush(Color.FromArgb(18, 21, 28));
-            g.FillEllipse(bg, 1, 1, 30, 30);
-            using var pen = new Pen(Color.FromArgb(124, 242, 154), 3f) { LineJoin = System.Drawing.Drawing2D.LineJoin.Round };
-            g.DrawLines(pen, [new PointF(6, 18), new PointF(12, 18), new PointF(15, 9), new PointF(19, 23), new PointF(22, 15), new PointF(27, 15)]);
-        }
-        IntPtr h = bmp.GetHicon();
-        var icon = (Icon)Icon.FromHandle(h).Clone();
-        Native.DestroyIcon(h);
-        return icon;
-    }
 
     ContextMenuStrip BuildMenu()
     {
@@ -105,7 +87,8 @@ sealed class TrayApp : ApplicationContext
     {
         if (_form != null) { _form.Activate(); return; }
         _settingsOpen = true;
-        _form = new SettingsForm(_cfg, _isAdmin, Refresh, RegisterHotkeys, () => { _frames.ResetFailure(); _wake.Set(); });
+        _form = new SettingsForm(_cfg, _isAdmin, Refresh, RegisterHotkeys,
+            () => { _frames.ResetFailure(); _wake.Set(); }, () => !_userHidden, () => OnHotkey(1));
         _form.FormClosed += (_, _) =>
         {
             _form?.Dispose();
@@ -149,6 +132,7 @@ sealed class TrayApp : ApplicationContext
         _frames.Dispose();
         _sensors.Dispose();
         _tray.Visible = false;
+        _tray.Icon?.Dispose();
         _tray.Dispose();
         _overlay.Dispose();
         _renderer.Dispose();
@@ -158,14 +142,31 @@ sealed class TrayApp : ApplicationContext
 
     // ---------- 热键与切换 ----------
 
+    readonly (int Mods, int Key)[] _registered = new (int, int)[3];
+
     void RegisterHotkeys()
     {
         var keys = new[] { _cfg.ToggleKey, _cfg.StyleKey, _cfg.PositionKey };
+        // 先全部释放，允许交换按键或从自定义组合恢复为默认值。
+        for (int i = 0; i < keys.Length; i++) Native.UnregisterHotKey(_overlay.Handle, i + 1);
         for (int i = 0; i < keys.Length; i++)
         {
-            Native.UnregisterHotKey(_overlay.Handle, i + 1);
-            if (keys[i].Key != 0)
-                Native.RegisterHotKey(_overlay.Handle, i + 1, (uint)keys[i].Mods | 0x4000, (uint)keys[i].Key);
+            var key = keys[i];
+            bool Register(int mods, int code) =>
+                Native.RegisterHotKey(_overlay.Handle, i + 1, (uint)mods | 0x4000, (uint)code);
+            if (key.Key == 0 || Register(key.Mods, key.Key))
+            {
+                _registered[i] = (key.Mods, key.Key);
+                continue;
+            }
+            string requested = key.ToString();
+            var old = _registered[i];
+            bool restored = old.Key != 0 && !keys.Any(k => k != key && k.Key == old.Key && k.Mods == old.Mods)
+                && Register(old.Mods, old.Key);
+            if (restored) (key.Mods, key.Key) = old;
+            else _registered[i] = default;
+            _tray.ShowBalloonTip(3500, "无法注册全局热键", requested +
+                (restored ? " 不可用，已恢复之前的组合键。" : " 不可用，请在热键设置中更换。"), ToolTipIcon.Warning);
         }
     }
 

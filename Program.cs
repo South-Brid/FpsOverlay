@@ -99,7 +99,7 @@ static class Program
             {
                 cfg.Style = style;
                 var bmp = renderer.Render(data, cfg, scale, out int w, out int h);
-                using var canvas = new Bitmap((int)(800 * scale), (int)(450 * scale), PixelFormat.Format32bppArgb);
+                using var canvas = new Bitmap((int)((style == 0 ? 1000 : 800) * scale), (int)(450 * scale), PixelFormat.Format32bppArgb);
                 using (var g = Graphics.FromImage(canvas))
                 {
                     g.Clear(style == 2 ? Color.FromArgb(0xBF, 0xD9, 0xEE) : Color.FromArgb(0x2A, 0x35, 0x50));
@@ -112,14 +112,14 @@ static class Program
         }
 
         // 主题总览：每个主题一行，左边详细面板、右边横条和角标，各放在亮暗两种背景上
-        using var sheet = new Bitmap(1500, Theme.All.Length * 380, PixelFormat.Format32bppArgb);
+        using var sheet = new Bitmap(1500, Theme.All.Length * 400, PixelFormat.Format32bppArgb);
         using (var g = Graphics.FromImage(sheet))
         {
             for (int t = 0; t < Theme.All.Length; t++)
             {
-                int top = t * 380;
-                using (var dark = new SolidBrush(Color.FromArgb(0x2A, 0x35, 0x50))) g.FillRectangle(dark, 0, top, 750, 380);
-                using (var light = new SolidBrush(Color.FromArgb(0xBF, 0xD9, 0xEE))) g.FillRectangle(light, 750, top, 750, 380);
+                int top = t * 400;
+                using (var dark = new SolidBrush(Color.FromArgb(0x2A, 0x35, 0x50))) g.FillRectangle(dark, 0, top, 750, 400);
+                using (var light = new SolidBrush(Color.FromArgb(0xBF, 0xD9, 0xEE))) g.FillRectangle(light, 750, top, 750, 400);
                 cfg.Theme = t;
                 for (int half = 0; half < 2; half++)
                 {

@@ -1,125 +1,72 @@
 # FpsOverlay 性能悬浮窗
 
-在游戏画面上显示帧率和硬件状态的 Windows 悬浮窗。基于开源的 [PresentMon](https://github.com/GameTechDev/PresentMon)（帧率）和 [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)（硬件传感器）。
+在 Windows 游戏画面上查看帧率、帧时间和硬件状态。FpsOverlay 使用独立的透明置顶窗口，通过 PresentMon 采集帧数据，无需向游戏进程注入代码。
 
-- **不注入游戏进程**：悬浮窗是一个普通的置顶透明窗口，帧率来自系统的 ETW 事件，不碰游戏内存。
-- **不依赖显卡厂商接口读帧率**：NVIDIA、AMD、Intel 显卡的帧率走同一条路径。
-- **占用低**：没有用 WPF 或浏览器内核，1 秒刷新时常驻内存约 20 MB，CPU 占用接近 0。
+[下载已发布版本](https://github.com/South-Brid/FpsOverlay/releases) · [更新日志](CHANGELOG.md) · [构建与测试](BUILDING.md) · [第三方组件](THIRD-PARTY-NOTICES.md)
 
-![四种样式之一：详细面板](preview/style-d-detail.png)
+![FpsOverlay 1.1.0 外观设置，预览深海主题的顶部横条](preview/settings-page-0.png)
 
-## 功能
+> 图中是 **1.1.0 的深海横条**。预览区使用固定的示例数据，方便比较不同配色和字号。游戏中的实际读数显示在桌面悬浮窗上。
 
-| 功能 | 说明 |
-|---|---|
-| 监控项 | FPS、帧时间和曲线、1% Low；CPU 占用 / 温度 / 功耗；GPU 占用 / 温度 / 功耗 / 风扇 / 显存；内存 |
-| 四种样式 | A 横条、B 竖排面板、C 极简角标、D 详细面板 |
-| 六套主题 | 暗夜、浅色、霓虹、琥珀、深海、高对比，强调色可单独指定 |
-| 位置 | 九个预设位置，或解锁后用鼠标拖到任意位置再锁定 |
-| 多显示器 | 固定在指定的屏幕，或跟随前台窗口所在的屏幕 |
-| 外观 | 字体大小 60%–250%（边框随内容自动伸缩）、底板不透明度 |
-| 热键 | 显示/隐藏、切换样式、切换位置，可改可清除 |
-| 其他 | 仅在全屏游戏时显示、刷新间隔、开机自启 |
+## 首次使用
 
-### 样式
+1. 准备 Windows 10 或 11（x64），安装 [.NET 9 桌面运行时](https://dotnet.microsoft.com/download/dotnet/9.0)（.NET Desktop Runtime，x64）。
+2. 在 [Releases](https://github.com/South-Brid/FpsOverlay/releases) 下载以 `win-x64.zip` 结尾的程序包，完整解压到可写文件夹。让 `tools` 目录和 `FpsOverlay.exe` 保持在一起。GitHub 自动提供的 Source code 压缩包需要自行编译。
+3. 运行 `FpsOverlay.exe`。程序驻留在系统托盘，双击蓝色波形图标打开设置，或右键选择「设置…」。关闭设置窗口后监控会继续运行，要停止程序请在托盘菜单选择「退出」。
 
-| A 横条 | C 极简角标 |
-|---|---|
-| ![A](preview/style-a-bar.png) | ![C](preview/style-c-mini.png) |
+**首次启动**使用左上角的暗夜竖排面板，位置锁定，底板不透明度 80%，整体缩放 100%，每秒刷新一次。要得到上图效果，依次选择「外观 → 横条 → 深海」和「位置 → 顶部居中」。
 
-| B 竖排面板 | D 详细面板 |
-|---|---|
-| ![B](preview/style-b-panel.png) | ![D](preview/style-d-detail.png) |
+**从旧版升级**时，先从托盘退出旧程序，备份程序目录里的 `settings.json`，再更新程序和 `tools`。换目录时请一并复制配置文件。若之前开启了自启，移动程序后请以管理员身份运行，在「通用」中关闭再开启自启，让计划任务指向新路径。
 
-### 主题
+## 选择显示方式
 
-每一行是一套主题，分别放在深色和浅色背景上：
+| 样式 | 适合的场景 |
+| --- | --- |
+| [A · 横条](preview/style-a-bar.png) | 把 FPS、帧时间、1% Low 和硬件读数排成一行，放在屏幕边缘。 |
+| [B · 竖排面板](preview/style-b-panel.png) | 一边看帧时间曲线，一边对照 CPU、GPU、内存和显存占用。 |
+| [C · 极简角标](preview/style-c-mini.png) | 只看 FPS 和 GPU 温度。其他勾选项会保留，换回面板后生效。 |
+| [D · 详细面板](preview/style-d-detail.png) | 对照平均帧率、1% Low、0.1% Low、处理器各核心负载和显卡信息。 |
 
-![主题总览](preview/themes.png)
+### 五个设置页
 
-### 设置窗口
+修改会即时应用，关闭设置窗口时保存。「恢复默认」只影响当前页。左下角的「显示悬浮窗」控制桌面上的显示状态，隐藏后仍可调整预览。
 
-![设置窗口](preview/settings-page-0.png)
+| 页面 | 操作 |
+| --- | --- |
+| [外观](preview/settings-page-0.png) | 选择样式和[六套主题](preview/themes.png)，点强调色旁的加号选自定义颜色。切换主题会重置强调色。底板不透明度可调 40%–100%，整体缩放可调 60%–250%，支持直接输入百分比。 |
+| [位置](preview/settings-page-1.png) | 跟随前台窗口所在的显示器，或指定屏幕。可选九宫格位置，也可关闭「锁定位置」后拖动预览面板或桌面悬浮窗。调整后重新锁定，点击就能穿透到游戏。 |
+| [显示项](preview/settings-page-2.png) | 按需选择 FPS、帧时间与曲线、1% Low、CPU 和 GPU 的占用率、温度与功耗，以及风扇转速、显存和内存用量。 |
+| [热键](preview/settings-page-3.png) | 点按键框后输入带 Ctrl、Shift 或 Alt 的组合键。按 Esc 取消，按退格键、Delete 或点「清除」停用该热键。 |
+| [通用](preview/settings-page-4.png) | 设置仅全屏时显示、刷新间隔（0.5、1 或 2 秒）和开机自启。修改自启需要管理员权限。 |
 
-## 下载和使用
+预览右下角的太阳和月亮可切换明暗背景。点击放大图标进入大图，按 Esc 返回。出现「适配至」字样时，只有预览按比例缩小，桌面悬浮窗仍按设定的缩放值显示。
 
-系统要求：Windows 10 / 11（64 位），并安装 [.NET 9 桌面运行时](https://dotnet.microsoft.com/download/dotnet/9.0)。
+### 默认全局热键
 
-1. 在 [Releases](https://github.com/South-Brid/FpsOverlay/releases) 下载 `FpsOverlay-vX.Y.Z-win-x64.zip` 并解压。
-2. 运行 `FpsOverlay.exe`。程序驻留在系统托盘，悬浮窗默认显示在屏幕上。
-3. 右键托盘图标打开「设置…」。设置保存在程序目录的 `settings.json`。
+| 组合键 | 操作 |
+| --- | --- |
+| `Ctrl + Shift + O` | 显示或隐藏悬浮窗 |
+| `Ctrl + Shift + S` | 循环切换四种样式 |
+| `Ctrl + Shift + P` | 切换预设位置。使用自定义位置时，第一次按下会回到上次选中的预设。 |
 
-默认热键：
+## 常见问题
 
-| 热键 | 作用 |
-|---|---|
-| Ctrl + Shift + O | 显示 / 隐藏悬浮窗 |
-| Ctrl + Shift + S | 切换到下一个样式 |
-| Ctrl + Shift + P | 切换预设位置 |
+**为什么预览一直显示 144 FPS？**
 
-### CPU 温度和功耗
+这是示例读数。要确认游戏的帧率，请切回游戏查看悬浮窗。程序优先统计前台进程的帧，必要时会选取同名进程，或回退到桌面合成器。切换窗口后，读数可能随监控对象变化。
 
-这两项需要读取 CPU 的 MSR 寄存器，必须同时满足：
+**FPS 显示为 `--`，或游戏中看不到悬浮窗怎么办？**
 
-1. 安装 [PawnIO](https://pawnio.eu/) 驱动（LibreHardwareMonitor 使用的内核驱动）。
-2. 以管理员身份运行本程序（托盘菜单里有「以管理员身份重启」）。
+- 检查「显示悬浮窗」和「显示项 → FPS」是否开启。若开启了「仅在全屏游戏时显示」，关闭设置并锁定位置后再检查。
+- 确认 `tools` 下有 `PresentMon-*.exe`。源码构建需要[单独准备 PresentMon](BUILDING.md)。补齐文件后重新打开并关闭设置窗口，让程序重试。
+- 独占全屏可能遮住置顶窗口，可以改用无边框全屏。部分游戏的反作弊机制也可能限制采集或驱动访问。
 
-不满足时这两项显示为 `--`，其他读数不受影响。帧率、GPU 读数、内存都不需要管理员权限。
+**为什么只有部分硬件数据缺失？**
 
-### 调整位置
+CPU 温度和功耗依赖 [PawnIO](https://pawnio.eu/) 驱动与管理员权限。需要这两项时，可安装驱动并在托盘菜单选择「以管理员身份重启」。标准发布包不含驱动安装程序。具体可用读数还取决于硬件和驱动，风扇转速等项目可能为空。
 
-托盘菜单点「解锁位置（可拖动）」，或在设置的「位置」页勾选解锁。解锁后悬浮窗带一圈彩色边框，用鼠标拖到合适的位置，再锁定。锁定后鼠标点击会穿透到游戏。
-
-## 工作原理
-
-- **帧率**：以子进程方式启动 PresentMon 命令行版，从它的标准输出读取每一帧的 CSV 记录。选取前台窗口所属进程的帧；前台是多进程程序（Chromium、Electron）时取同名进程中出帧的那个；都没有时回退到桌面合成器（dwm）。
-- **硬件传感器**：LibreHardwareMonitorLib。只加载 CPU 和独立显卡（NVIDIA / AMD）的部分，以减少内存占用。
-- **悬浮窗**：Win32 分层窗口，GDI+ 渲染到位图后整体提交，支持逐像素透明。
-
-## 已知限制
-
-- 只在 NVIDIA 独显 + Intel 核显的笔记本上实际测试过；AMD 显卡和纯核显机器的传感器路径没有实测。
-- 独占全屏（非无边框全屏）的游戏里，置顶窗口可能不显示，请改用无边框全屏。
-- 带内核级反作弊的游戏可能拦截 PawnIO 驱动或 ETW 采集，属于这类方案的共同限制。
-- 多个程序同时出帧时，帧率取的是前台窗口所属进程，不一定是你眼睛正在看的那个窗口。
-
-## 从源码构建
-
-需要 [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)。
-
-```powershell
-git clone https://github.com/South-Brid/FpsOverlay.git
-cd FpsOverlay
-dotnet build -c Release
-```
-
-第三方可执行文件不在仓库里。帧率功能需要自行下载 [PresentMon 2.x 命令行版](https://github.com/GameTechDev/PresentMon/releases)（文件名形如 `PresentMon-2.6.1-x64.exe`），放到项目的 `tools` 目录，构建时会复制到输出目录。
-
-打包成单文件：
-
-```powershell
-dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=none -o publish
-```
-
-### 测试用小游戏
-
-`test-game/tank.html` 是一个单文件的坦克小游戏，自带帧率显示、限帧（按 1 / 2 / 3）和压力模式（按 P），用浏览器打开后可以拿它的读数和悬浮窗对照。
-
-### 代码结构
-
-| 文件 | 内容 |
-|---|---|
-| `TrayApp.cs` | 托盘图标、热键、采集线程、显示时机和定位 |
-| `OverlayWindow.cs` | 分层窗口、鼠标穿透和拖动 |
-| `Renderer.cs` | 四种样式的布局和绘制 |
-| `Theme.cs` | 主题配色定义 |
-| `FrameSource.cs` | 启动 PresentMon 并统计帧率 |
-| `Sensors.cs` | LibreHardwareMonitor 封装 |
-| `SettingsForm.cs` | 设置窗口 |
-| `AppSettings.cs` | 设置项和读写 |
+目前实际测试覆盖 NVIDIA 独显搭配 Intel 核显的笔记本。AMD 显卡和纯核显设备的传感器兼容性仍待验证。
 
 ## 许可证
 
-本项目自身的代码以 [MIT 许可证](LICENSE) 发布。
-
-使用和附带的第三方组件遵循各自的许可证，见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+项目代码使用 [MIT 许可证](LICENSE)。依赖项、随包工具和可选驱动见[第三方组件说明](THIRD-PARTY-NOTICES.md)。

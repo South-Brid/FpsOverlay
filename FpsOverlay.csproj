@@ -7,6 +7,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>FpsOverlay</AssemblyName>
+    <Version>1.1.0</Version>
+    <ApplicationIcon>Assets\FpsOverlay.ico</ApplicationIcon>
     <RootNamespace>FpsOverlay</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationVisualStyles>true</ApplicationVisualStyles>
@@ -25,6 +27,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Assets\SceneDay.jpg" LogicalName="FpsOverlay.SceneDay.jpg" />
+    <EmbeddedResource Include="Assets\FpsOverlay.ico" LogicalName="FpsOverlay.App.ico" />
+    <EmbeddedResource Include="Assets\SceneNight.jpg" LogicalName="FpsOverlay.SceneNight.jpg" />
     <!-- PresentMon 控制台版（Intel，MIT 许可），随程序输出到 tools 目录 -->
     <None Include="tools\*.exe" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

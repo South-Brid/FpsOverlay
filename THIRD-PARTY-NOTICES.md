@@ -1,18 +1,22 @@
 # 第三方组件
 
-本项目使用或随发布包分发以下第三方组件，它们各自遵循自己的许可证。
+下表区分主程序依赖、独立工具和可选驱动。版本以 FpsOverlay 1.1.0 的项目文件和标准 Windows x64 包为准。
+
+| 组件 | 版本 | 提供方式 | 用途 |
+| --- | --- | --- | --- |
+| LibreHardwareMonitorLib | 0.9.6 | 通过 NuGet 引用，随主程序打包 | CPU、GPU 和显存等硬件读数 |
+| PresentMon CLI | 2.6.1 x64 | 标准包的 `tools` 目录 | 通过 ETW 采集帧数据 |
+| PawnIO | 可选 | 标准包不含安装程序 | 在支持的硬件上读取 CPU 温度和功耗 |
+
+从 GitHub 下载源码时，需另行准备 PresentMon 才能采集帧率。具体步骤见[构建与测试](BUILDING.md)。
 
 ## LibreHardwareMonitorLib
 
-- 来源：https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
-- 许可证：Mozilla Public License 2.0（https://www.mozilla.org/MPL/2.0/）
-- 用法：通过 NuGet 引用，未修改，编译进发布的可执行文件。
+上游项目为 [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)，使用 [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/)。FpsOverlay 使用未修改的 [LibreHardwareMonitorLib 0.9.6](https://www.nuget.org/packages/LibreHardwareMonitorLib/0.9.6)。
 
 ## PresentMon
 
-- 来源：https://github.com/GameTechDev/PresentMon
-- 许可证：MIT
-- 用法：发布包的 `tools` 目录里附带官方发布的命令行版可执行文件，未修改。
+[PresentMon](https://github.com/GameTechDev/PresentMon) 使用 MIT 许可证。标准包附带未修改的 `tools/PresentMon-2.6.1-x64.exe`，由主程序以子进程方式启动。以下为许可证原文。
 
 ```
 Copyright (C) 2017-2024 Intel Corporation
@@ -38,5 +42,4 @@ SOFTWARE.
 
 ## PawnIO
 
-- 来源：https://pawnio.eu/ ，https://github.com/namazso/PawnIO.Setup
-- 用法：不随本项目分发。读取 CPU 温度和功耗时由 LibreHardwareMonitorLib 调用，需要用户自行安装。
+需要 CPU 温度和功耗读数时，可从 [PawnIO 官网](https://pawnio.eu/) 获取驱动，或查阅[安装程序项目](https://github.com/namazso/PawnIO.Setup)。本地整合包附带的 `PawnIO_setup.exe` 需要手动运行。FpsOverlay 不会自动安装驱动。

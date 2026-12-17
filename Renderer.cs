@@ -34,12 +34,13 @@ sealed class Renderer : IDisposable
     readonly List<Run> _runs = new();
     readonly List<(string Text, Color Color, Font Font)> _vals = new();
 
-    Font _num13 = null!, _num13B = null!, _num12 = null!, _lbl11 = null!, _lbl12 = null!,
+    Font _barValue = null!, _barFps = null!, _num12 = null!, _lbl11 = null!, _lbl12 = null!,
         _fps15B = null!, _big30B = null!, _big36B = null!;
     Bitmap? _bmp;
     Graphics? _g;
     float _s = -1;
     Color _accent;
+    bool _outlineAccent;
     bool _any, _div;
 
     public Renderer()
@@ -123,14 +124,14 @@ sealed class Renderer : IDisposable
         _s = s;
         Font F(FontFamily f, float px, FontStyle st = FontStyle.Regular) => new(f, px * s, st, GraphicsUnit.Pixel);
         _charW.Clear(); _digitW.Clear();
-        _num13 = F(_mono, 13); _num13B = F(_monoBold, 13, FontStyle.Bold); _num12 = F(_mono, 12);
+        _barValue = F(_monoBold, 14, FontStyle.Bold); _barFps = F(_monoBold, 23, FontStyle.Bold); _num12 = F(_mono, 12);
         _lbl11 = F(_ui, 11); _lbl12 = F(_ui, 12);
         _fps15B = F(_monoBold, 15, FontStyle.Bold); _big30B = F(_monoBold, 30, FontStyle.Bold); _big36B = F(_monoBold, 36, FontStyle.Bold);
     }
 
     void DisposeFonts()
     {
-        foreach (var f in new[] { _num13, _num13B, _num12, _lbl11, _lbl12, _fps15B, _big30B, _big36B }) f?.Dispose();
+        foreach (var f in new[] { _barValue, _barFps, _num12, _lbl11, _lbl12, _fps15B, _big30B, _big36B }) f?.Dispose();
     }
 
     public Bitmap Render(Snapshot d, AppSettings cfg, float scale, out int w, out int h)
@@ -138,6 +139,9 @@ sealed class Renderer : IDisposable
         if (scale != _s) MakeFonts(scale);
         ApplyTheme(cfg.Theme);
         _accent = Hex(cfg.Accent.Length > 0 ? cfg.Accent : Theme.Get(cfg.Theme).Accent);   // 空 = 跟随主题
+
+        _outlineAccent = cfg.Accent.Length != 0 && Math.Abs(Brightness(_accent) - Brightness(BgC)) < 110;
+        static int Brightness(Color color) => (299 * color.R + 587 * color.G + 114 * color.B) / 1000;
 
         // 先按最小宽度量一遍，得到内容实际需要的宽度；面板（样式 B、D）据此撑宽，保证边框始终包住内容
         _g = null;
@@ -165,7 +169,7 @@ sealed class Renderer : IDisposable
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
-        float radius = (cfg.Style is 1 or 3 ? 8 : cfg.Style == 0 ? 6 : 5) * _s;
+        float radius = (cfg.Style is 1 or 3 ? 8 : cfg.Style == 0 ? 10 : 5) * _s;
         using (var path = Rounded(0, 0, w, h, radius))
             g.FillPath(Brush(Color.FromArgb(cfg.Opacity * 255 / 100, BgC)), path);
 
@@ -228,6 +232,16 @@ sealed class Renderer : IDisposable
     /// <summary>以基线定位绘制文字，返回逻辑宽度。</summary>
     float T(string t, Font f, Color c, float x, float baseline)
     {
+        // 自定义强调色和底板接近时给 FPS 加描边，避免白底白字。
+        if (_g != null && _outlineAccent && (f == _barFps || f == _fps15B || f == _big30B || f == _big36B))
+        {
+            float left = x * _s, top = baseline * _s - Ascent(f), d = Math.Max(1, _s);
+            var border = Brush(TextC);
+            _g.DrawString(t, f, border, left - d, top, _fmt);
+            _g.DrawString(t, f, border, left + d, top, _fmt);
+            _g.DrawString(t, f, border, left, top - d, _fmt);
+            _g.DrawString(t, f, border, left, top + d, _fmt);
+        }
         _g?.DrawString(t, f, Brush(c), x * _s, baseline * _s - Ascent(f), _fmt);
         return W(t, f);
     }
@@ -288,12 +302,12 @@ sealed class Renderer : IDisposable
     void AddGroup(string? label)
     {
         if (_vals.Count == 0) return;
-        if (_div && _any) _runs.Add(new Run("|", _num13, Dim, 14));
+        if (_div && _any) _runs.Add(new Run("|", _barValue, Dim, 14));
         _div = false;
         bool lead = true;
         if (label != null)
         {
-            _runs.Add(new Run(label, _lbl11, Muted, _any ? 14 : 0));
+            _runs.Add(new Run(label, _lbl12, Muted, _any ? 14 : 0));
             lead = false;
         }
         foreach (var v in _vals)
@@ -311,7 +325,15 @@ sealed class Renderer : IDisposable
         foreach (var r in _runs)
         {
             x += r.Gap;
-            x += r.Font == _lbl11 ? T(r.Text, r.Font, r.Color, x, baseline) : TTab(r.Text, r.Font, r.Color, x, baseline);
+            if (r.Text == "|")
+            {
+                Rect(Dim, x, (height - 16) / 2, 1, 16);
+                x += 1;
+                continue;
+            }
+            x += r.Font == _lbl11 || r.Font == _lbl12
+                ? T(r.Text, r.Font, r.Color, x, baseline)
+                : TTab(r.Text, r.Font, r.Color, x, baseline + (r.Font == _barFps ? 3 : 0));
         }
         return new SizeF(x + padX, height);
     }
@@ -321,32 +343,37 @@ sealed class Renderer : IDisposable
     {
         _runs.Clear(); _vals.Clear(); _any = _div = false;
 
-        if (c.Has(Metric.Fps)) _vals.Add((N0(d.Fps), _accent, _num13B));
-        AddGroup("FPS");
-        if (c.Has(Metric.FrameTime)) _vals.Add((N1(d.FrameMs) + " ms", TextC, _num13));
+        if (c.Has(Metric.Fps))
+        {
+            _runs.Add(new Run(N0(d.Fps), _barFps, _accent, 0));
+            _runs.Add(new Run("FPS", _lbl12, Muted, 6));
+            _any = true;
+        }
+        if (c.Has(Metric.FrameTime)) _vals.Add((N1(d.FrameMs) + " ms", TextC, _barValue));
         AddGroup("帧时间");
-        if (c.Has(Metric.Low1)) _vals.Add((N0(d.Low1), TextC, _num13));
-        AddGroup("1%");
+        if (c.Has(Metric.Low1)) _vals.Add((N0(d.Low1), TextC, _barValue));
+        AddGroup("1% Low");
         _div = true;
 
-        if (c.Has(Metric.CpuLoad)) _vals.Add((Pct(d.CpuLoad), TextC, _num13));
-        if (c.Has(Metric.CpuTemp)) _vals.Add((Temp(d.CpuTemp), TempColor(d.CpuTemp), _num13));
-        if (c.Has(Metric.CpuPower)) _vals.Add((Watt(d.CpuPower), TextC, _num13));
+        if (c.Has(Metric.CpuLoad)) _vals.Add((Pct(d.CpuLoad), TextC, _barValue));
+        if (c.Has(Metric.CpuTemp)) _vals.Add((Temp(d.CpuTemp), TempColor(d.CpuTemp), _barValue));
+        if (c.Has(Metric.CpuPower)) _vals.Add((Watt(d.CpuPower), TextC, _barValue));
         AddGroup("CPU");
-        if (c.Has(Metric.GpuLoad)) _vals.Add((Pct(d.GpuLoad), TextC, _num13));
-        if (c.Has(Metric.GpuTemp)) _vals.Add((Temp(d.GpuTemp), TempColor(d.GpuTemp), _num13));
-        if (c.Has(Metric.GpuPower)) _vals.Add((Watt(d.GpuPower), TextC, _num13));
-        if (c.Has(Metric.Fan)) _vals.Add((N0(d.GpuFan) + " RPM", TextC, _num13));
+        _div = true;
+        if (c.Has(Metric.GpuLoad)) _vals.Add((Pct(d.GpuLoad), TextC, _barValue));
+        if (c.Has(Metric.GpuTemp)) _vals.Add((Temp(d.GpuTemp), TempColor(d.GpuTemp), _barValue));
+        if (c.Has(Metric.GpuPower)) _vals.Add((Watt(d.GpuPower), TextC, _barValue));
+        if (c.Has(Metric.Fan)) _vals.Add((N0(d.GpuFan) + " RPM", TextC, _barValue));
         AddGroup("GPU");
         _div = true;
 
-        if (c.Has(Metric.Ram)) _vals.Add((N1(d.RamUsed) + " GB", TextC, _num13));
+        if (c.Has(Metric.Ram)) _vals.Add((N1(d.RamUsed) + " GB", TextC, _barValue));
         AddGroup("内存");
-        if (c.Has(Metric.Vram)) _vals.Add((N1(d.VramUsed) + " GB", TextC, _num13));
+        if (c.Has(Metric.Vram)) _vals.Add((N1(d.VramUsed) + " GB", TextC, _barValue));
         AddGroup("显存");
 
         if (_runs.Count == 0) _runs.Add(new Run("未选择显示项", _lbl11, Muted, 0));
-        return FlowRuns(12, 30, 20);
+        return FlowRuns(17, 46, 28);
     }
 
     // 样式 C：极简角标
@@ -581,5 +608,6 @@ sealed class Renderer : IDisposable
         _mg.Dispose();
         _measureBmp.Dispose();
         _fmt.Dispose();
+        _mono.Dispose(); _monoBold.Dispose(); _ui.Dispose();
     }
 }

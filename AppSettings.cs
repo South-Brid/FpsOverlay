@@ -72,7 +72,13 @@ sealed class AppSettings
                 var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath));
                 if (s != null)
                 {
+                    s.Accent ??= "";
+                    s.Monitor ??= "";
+                    s.ToggleKey ??= new AppSettings().ToggleKey;
+                    s.StyleKey ??= new AppSettings().StyleKey;
+                    s.PositionKey ??= new AppSettings().PositionKey;
                     s.Style = Math.Clamp(s.Style, 0, 3);
+                    s.Theme = Math.Clamp(s.Theme, 0, FpsOverlay.Theme.All.Length - 1);
                     s.Position = Math.Clamp(s.Position, 0, 8);
                     s.Opacity = Math.Clamp(s.Opacity, 40, 100);
                     s.FontScale = Math.Clamp(s.FontScale, 60, 250);
