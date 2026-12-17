@@ -12,7 +12,7 @@ Set-Location -LiteralPath .\FpsOverlay
 New-Item -ItemType Directory -Path .\tools -Force | Out-Null
 ```
 
-需要采集帧率时，从 [PresentMon Releases](https://github.com/GameTechDev/PresentMon/releases) 下载 2.x 的 x64 命令行程序，放入刚创建的 `tools` 目录。1.1.0 使用 `PresentMon-2.6.1-x64.exe` 验证。保留一份匹配 `PresentMon*.exe` 的工具即可。
+需要采集帧率时，从 [PresentMon Releases](https://github.com/GameTechDev/PresentMon/releases) 下载 2.x 的 x64 命令行程序，放入刚创建的 `tools` 目录。1.1.1 使用 `PresentMon-2.6.1-x64.exe` 验证。保留一份匹配 `PresentMon*.exe` 的工具即可。
 
 项目会把工具复制到构建输出目录。没有 PresentMon 时，仍可编译程序并使用示例数据检查设置窗口和悬浮窗样式。
 

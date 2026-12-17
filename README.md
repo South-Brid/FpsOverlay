@@ -2,11 +2,11 @@
 
 在 Windows 游戏画面上查看帧率、帧时间和硬件状态。FpsOverlay 使用独立的透明置顶窗口，通过 PresentMon 采集帧数据，无需向游戏进程注入代码。
 
-[下载 1.1.0 Windows x64 版](https://github.com/South-Brid/FpsOverlay/releases/download/v1.1.0/FpsOverlay-v1.1.0-win-x64.zip) · [更新日志](CHANGELOG.md) · [构建与测试](BUILDING.md) · [第三方组件](THIRD-PARTY-NOTICES.md)
+[下载 1.1.1 Windows x64 版](https://github.com/South-Brid/FpsOverlay/releases/download/v1.1.1/FpsOverlay-v1.1.1-win-x64.zip) · [更新日志](CHANGELOG.md) · [构建与测试](BUILDING.md) · [第三方组件](THIRD-PARTY-NOTICES.md)
 
-![FpsOverlay 1.1.0 外观设置，预览深海主题的顶部横条](preview/settings-page-0.png)
+![FpsOverlay 1.1.1 外观设置，预览深海主题的顶部横条](preview/settings-page-0.png)
 
-> 图中是 **1.1.0 的深海横条**。预览区使用固定的示例数据，方便比较不同配色和字号。游戏中的实际读数显示在桌面悬浮窗上。
+> 图中为深海主题的横条。预览区使用固定的示例数据，方便比较不同配色和字号。游戏中的实际读数显示在桌面悬浮窗上。
 
 ## 首次使用
 

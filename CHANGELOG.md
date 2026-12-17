@@ -2,6 +2,11 @@
 
 [返回使用说明](README.md) · [已发布的程序包](https://github.com/South-Brid/FpsOverlay/releases)
 
+## 1.1.1
+
+- 修复横条中 FPS、CPU、GPU 等英文标签与读数上下错位的问题。中英文标签、大号 FPS 数字和其他读数均按可见字形垂直居中。
+- 保持横条尺寸、窗口位置和不透明度不变。升级时可直接沿用原有的 `settings.json`。
+
 ## 1.1.0
 
 ### 新版设置窗口

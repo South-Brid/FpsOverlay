@@ -60,6 +60,7 @@ sealed class Renderer : IDisposable
     readonly FontFamily _monoBold;
     readonly Dictionary<(Font, char), float> _charW = new();
     readonly Dictionary<Font, float> _digitW = new();
+    readonly Dictionary<(Font, string), float> _barBaselines = new();
     static readonly string[] Ascii = Enumerable.Range(0, 256).Select(i => ((char)i).ToString()).ToArray();
 
     float CharW(char ch, Font f)
@@ -123,7 +124,7 @@ sealed class Renderer : IDisposable
         DisposeFonts();
         _s = s;
         Font F(FontFamily f, float px, FontStyle st = FontStyle.Regular) => new(f, px * s, st, GraphicsUnit.Pixel);
-        _charW.Clear(); _digitW.Clear();
+        _charW.Clear(); _digitW.Clear(); _barBaselines.Clear();
         _barValue = F(_monoBold, 14, FontStyle.Bold); _barFps = F(_monoBold, 23, FontStyle.Bold); _num12 = F(_mono, 12);
         _lbl11 = F(_ui, 11); _lbl12 = F(_ui, 12);
         _fps15B = F(_monoBold, 15, FontStyle.Bold); _big30B = F(_monoBold, 30, FontStyle.Bold); _big36B = F(_monoBold, 36, FontStyle.Bold);
@@ -319,7 +320,37 @@ sealed class Renderer : IDisposable
         _vals.Clear();
     }
 
-    SizeF FlowRuns(float padX, float height, float baseline)
+    // 英文、中文和数字的可见字高不同。只在字号变化后按实际栅格测量一次，
+    // 实时数值按同一数字样本定位，避免读数变化时文字上下跳动。
+    float BarBaseline(Run run, float height)
+    {
+        var font = run.Font;
+        string sample = font == _lbl12 || font == _lbl11 || run.Text.StartsWith("--", StringComparison.Ordinal)
+            ? run.Text : "0";
+        if (_barBaselines.TryGetValue((font, sample), out float baseline)) return baseline;
+
+        const int pad = 2;
+        var size = Size.Ceiling(_mg.MeasureString(sample, font, PointF.Empty, _fmt));
+        using var mask = new Bitmap(size.Width + 2 * pad, size.Height + 2 * pad);
+        using (var g = Graphics.FromImage(mask))
+        {
+            g.TextRenderingHint = _mg.TextRenderingHint;
+            g.DrawString(sample, font, Brushes.White, pad, pad, _fmt);
+        }
+        bool Blank(int y)
+        {
+            for (int x = 0; x < mask.Width; x++)
+                if (mask.GetPixel(x, y).A >= 64) return false;
+            return true;
+        }
+        int top = 0, bottom = mask.Height;
+        while (top < bottom && Blank(top)) top++;
+        while (bottom > top && Blank(bottom - 1)) bottom--;
+        float origin = MathF.Floor((MathF.Ceiling(height * _s) - (bottom - top)) / 2f) - top + pad;
+        return _barBaselines[(font, sample)] = (origin + Ascent(font)) / _s;
+    }
+
+    SizeF FlowRuns(float padX, float height, float? baseline = null)
     {
         float x = padX;
         foreach (var r in _runs)
@@ -331,9 +362,10 @@ sealed class Renderer : IDisposable
                 x += 1;
                 continue;
             }
+            float y = baseline ?? (_g == null ? 0 : BarBaseline(r, height));
             x += r.Font == _lbl11 || r.Font == _lbl12
-                ? T(r.Text, r.Font, r.Color, x, baseline)
-                : TTab(r.Text, r.Font, r.Color, x, baseline + (r.Font == _barFps ? 3 : 0));
+                ? T(r.Text, r.Font, r.Color, x, y)
+                : TTab(r.Text, r.Font, r.Color, x, y);
         }
         return new SizeF(x + padX, height);
     }
@@ -373,7 +405,7 @@ sealed class Renderer : IDisposable
         AddGroup("显存");
 
         if (_runs.Count == 0) _runs.Add(new Run("未选择显示项", _lbl11, Muted, 0));
-        return FlowRuns(17, 46, 28);
+        return FlowRuns(17, 46);
     }
 
     // 样式 C：极简角标
