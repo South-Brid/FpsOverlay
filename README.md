@@ -2,7 +2,7 @@
 
 在 Windows 游戏画面上查看帧率、帧时间和硬件状态。FpsOverlay 使用独立的透明置顶窗口，通过 PresentMon 采集帧数据，无需向游戏进程注入代码。
 
-[下载已发布版本](https://github.com/South-Brid/FpsOverlay/releases) · [更新日志](CHANGELOG.md) · [构建与测试](BUILDING.md) · [第三方组件](THIRD-PARTY-NOTICES.md)
+[下载 1.1.0 Windows x64 版](https://github.com/South-Brid/FpsOverlay/releases/download/v1.1.0/FpsOverlay-v1.1.0-win-x64.zip) · [更新日志](CHANGELOG.md) · [构建与测试](BUILDING.md) · [第三方组件](THIRD-PARTY-NOTICES.md)
 
 ![FpsOverlay 1.1.0 外观设置，预览深海主题的顶部横条](preview/settings-page-0.png)
 
@@ -39,7 +39,13 @@
 | [热键](preview/settings-page-3.png) | 点按键框后输入带 Ctrl、Shift 或 Alt 的组合键。按 Esc 取消，按退格键、Delete 或点「清除」停用该热键。 |
 | [通用](preview/settings-page-4.png) | 设置仅全屏时显示、刷新间隔（0.5、1 或 2 秒）和开机自启。修改自启需要管理员权限。 |
 
-预览右下角的太阳和月亮可切换明暗背景。点击放大图标进入大图，按 Esc 返回。出现「适配至」字样时，只有预览按比例缩小，桌面悬浮窗仍按设定的缩放值显示。
+### 比较明暗背景
+
+点击预览右下角的太阳或月亮，在白天海滩和夜晚篝火之间切换，检查同一套配色在明暗场景中的可读性。两张背景仅用于设置预览，游戏中的悬浮窗只显示监控数据。
+
+![夜晚篝火背景下的深海横条](preview/scene-night.png)
+
+点击放大图标进入大图，按 Esc 返回。出现「适配至」字样时，只有预览按比例缩小，桌面悬浮窗仍按设定的缩放值显示。
 
 ### 默认全局热键
 
@@ -70,3 +76,5 @@ CPU 温度和功耗依赖 [PawnIO](https://pawnio.eu/) 驱动与管理员权限�
 ## 许可证
 
 项目代码使用 [MIT 许可证](LICENSE)。依赖项、随包工具和可选驱动见[第三方组件说明](THIRD-PARTY-NOTICES.md)。
+
+预览背景为参考[《GIRLS BAND CRY》动画剧照](https://girls-band-cry.com/story/)生成的 AI 同人图，角色来自原作。本项目与动画官方无隶属关系。
