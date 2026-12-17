@@ -2,9 +2,9 @@
 
 在 Windows 游戏画面上查看帧率、帧时间和硬件状态。FpsOverlay 使用独立的透明置顶窗口，通过 PresentMon 采集帧数据，无需向游戏进程注入代码。
 
-[下载 1.1.1 Windows x64 版](https://github.com/South-Brid/FpsOverlay/releases/download/v1.1.1/FpsOverlay-v1.1.1-win-x64.zip) · [更新日志](CHANGELOG.md) · [构建与测试](BUILDING.md) · [第三方组件](THIRD-PARTY-NOTICES.md)
+[下载 1.1.2 Windows x64 版](https://github.com/South-Brid/FpsOverlay/releases/download/v1.1.2/FpsOverlay-v1.1.2-win-x64.zip) · [更新日志](CHANGELOG.md) · [构建与测试](BUILDING.md) · [第三方组件](THIRD-PARTY-NOTICES.md)
 
-![FpsOverlay 1.1.1 外观设置，预览深海主题的顶部横条](preview/settings-page-0.png)
+![FpsOverlay 1.1.2 外观设置，预览深海主题的顶部横条](preview/settings-page-0.png)
 
 > 图中为深海主题的横条。预览区使用固定的示例数据，方便比较不同配色和字号。游戏中的实际读数显示在桌面悬浮窗上。
 
@@ -64,7 +64,8 @@
 **FPS 显示为 `--`，或游戏中看不到悬浮窗怎么办？**
 
 - 检查「显示悬浮窗」和「显示项 → FPS」是否开启。若开启了「仅在全屏游戏时显示」，关闭设置并锁定位置后再检查。
-- 确认 `tools` 下有 `PresentMon-*.exe`。源码构建需要[单独准备 PresentMon](BUILDING.md)。补齐文件后重新打开并关闭设置窗口，让程序重试。
+- 确认 `tools` 下有 `PresentMon-*.exe`。源码构建需要[单独准备 PresentMon](BUILDING.md)。
+- 采集器异常退出后，程序会在需要显示帧率时自动重试。首次等待约 2 秒，连续失败时最长等 30 秒再试。补齐文件后也可以打开并关闭设置窗口，立即触发重试。1% Low 需要积累帧数据，可能比 FPS 稍晚出现。
 - 独占全屏可能遮住置顶窗口，可以改用无边框全屏。部分游戏的反作弊机制也可能限制采集或驱动访问。
 
 **为什么只有部分硬件数据缺失？**

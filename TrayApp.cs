@@ -269,7 +269,7 @@ sealed class TrayApp : ApplicationContext
             if (show)
             {
                 bool wantFrames = _cfg.HasAny(FrameMetrics);
-                if (wantFrames && !_frames.Running && !_frames.Failed) _frames.Start();
+                if (wantFrames) _frames.EnsureRunning();
                 else if (!wantFrames && _frames.Running) _frames.Stop();
 
                 var snap = new Snapshot { Screen = screen };

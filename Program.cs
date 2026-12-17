@@ -37,22 +37,24 @@ static class Program
         int fr = Array.IndexOf(args, "--frames-test");
         if (fr >= 0 && fr + 2 < args.Length)
         {
-            using var frames = new FrameSource();
+            using var frames = new FrameSource(diagnostic: true);
             int testPid = int.Parse(args[fr + 1]);
             string testExe = "";
             try { using var tp = System.Diagnostics.Process.GetProcessById(testPid); testExe = tp.ProcessName + ".exe"; } catch { }
             frames.SetTarget(testPid, testExe);
-            frames.Start();
             // 和正式运行一样每秒取一次数：第一次用来选定进程，之后才有平均值和百分位
             var d = new Snapshot();
+            int samples = 0;
             for (int i = 0; i < 4; i++)
             {
+                frames.EnsureRunning();
                 Thread.Sleep(1000);
                 d = new Snapshot();
                 frames.Fill(d);
+                if (d.Fps.HasValue) samples++;
             }
             File.WriteAllText(args[fr + 2],
-                $"exe={Path.GetFileName(FrameSource.FindExe())} running={frames.Running} failed={frames.Failed}\n" +
+                $"exe={Path.GetFileName(FrameSource.FindExe())} running={frames.Running} failed={frames.Failed} samples={samples}/4\n" +
                 $"fps={d.Fps} frameMs={d.FrameMs} avg={d.AvgFps} low1={d.Low1} low01={d.Low01} history={d.History.Length}");
             return 0;
         }

@@ -12,7 +12,7 @@ Set-Location -LiteralPath .\FpsOverlay
 New-Item -ItemType Directory -Path .\tools -Force | Out-Null
 ```
 
-需要采集帧率时，从 [PresentMon Releases](https://github.com/GameTechDev/PresentMon/releases) 下载 2.x 的 x64 命令行程序，放入刚创建的 `tools` 目录。1.1.1 使用 `PresentMon-2.6.1-x64.exe` 验证。保留一份匹配 `PresentMon*.exe` 的工具即可。
+需要采集帧率时，从 [PresentMon Releases](https://github.com/GameTechDev/PresentMon/releases) 下载 2.x 的 x64 命令行程序，放入刚创建的 `tools` 目录。1.1.2 使用 `PresentMon-2.6.1-x64.exe` 验证。保留一份匹配 `PresentMon*.exe` 的工具即可。
 
 项目会把工具复制到构建输出目录。没有 PresentMon 时，仍可编译程序并使用示例数据检查设置窗口和悬浮窗样式。
 
@@ -46,7 +46,7 @@ Start-Process -FilePath $app -ArgumentList '--render-test', '.\bin\checks\render
 ## 检查真实采集
 
 - `--sensor-test <输出文件>` 连续读取两次传感器，将 CPU、GPU 和内存读数写入文件。缺失项目受硬件、驱动和运行权限影响。
-- `--frames-test <进程 ID> <输出文件>` 对指定进程采集约 4 秒，记录 PresentMon 状态、FPS、帧时间和低分位帧率。测试前退出常驻程序，确保输出文件的父目录已存在。
+- `--frames-test <进程 ID> <输出文件>` 使用独立的 PresentMon 会话采集约 4 秒，可与常驻程序同时运行。请确保输出文件的父目录已存在。输出包含采集状态、FPS、帧时间和低分位帧率，`samples=2/4` 表示四次采样中有两次读到了有效帧率。
 - 源码仓库的 `test-game/tank.html` 可直接在浏览器中打开。按 1、2、3 切换限帧，按 P 切换压力模式，再对照游戏内读数和悬浮窗。浏览器可能由另一个同名进程出帧。
 
 ## 生成 Windows x64 版本
