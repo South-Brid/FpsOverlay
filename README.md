@@ -118,6 +118,8 @@ dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile
 | `SettingsForm.cs` | 设置窗口 |
 | `AppSettings.cs` | 设置项和读写 |
 
-## 第三方组件
+## 许可证
 
-见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+本项目自身的代码以 [MIT 许可证](LICENSE) 发布。
+
+使用和附带的第三方组件遵循各自的许可证，见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
