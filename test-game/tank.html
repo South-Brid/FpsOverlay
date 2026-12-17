@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>铁甲阵地 - 悬浮窗测试用小游戏</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0e14; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// 铁甲阵地：一个原创的俯视角坦克小游戏，用来测试性能悬浮窗。
+// 地图每一波随机生成；游戏自带帧率显示、限帧和压力模式，方便与悬浮窗读数对比。
+const TILE = 32, COLS = 26, ROWS = 18, W = COLS * TILE, H = ROWS * TILE, HUD = 44;
+const EMPTY = 0, BRICK = 1, STEEL = 2, BUSH = 3;
+const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+
+let map, player, enemies, bullets, parts, stress = [];
+let score = 0, wave = 0, lives = 3, toSpawn = 0, spawnTimer = 0, over = false, banner = 0;
+let cap = 0, stressLevel = 0, due = 0;          // cap=0 表示不限帧（跟随显示器刷新率）
+const STRESS = [0, 20000, 80000, 200000];      // 压力模式的粒子数量，按 P 逐级加码
+let fps = 0, frameMs = 0, frames = 0, meterT = 0, lastDraw = 0;
+const keys = {};
+
+function rnd(n) { return Math.floor(Math.random() * n); }
+
+function newMap() {
+  map = Array.from({ length: ROWS }, () => new Uint8Array(COLS));
+  for (let y = 1; y < ROWS - 1; y++) {
+    for (let x = 0; x < COLS / 2; x++) {
+      const r = Math.random();
+      const t = r < 0.24 ? BRICK : r < 0.29 ? STEEL : r < 0.36 ? BUSH : EMPTY;
+      map[y][x] = t; map[y][COLS - 1 - x] = t;   // 左右对称
+    }
+  }
+  // 清出出生点：上方三个敌方出生点，下方中间是玩家出生点
+  for (const [cx, cy] of [[1, 1], [13, 1], [24, 1], [13, ROWS - 2]])
+    for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++)
+      if (map[y] && x >= 0 && x < COLS) map[y][x] = EMPTY;
+}
+
+function tank(x, y, isPlayer) {
+  return { x, y, dir: isPlayer ? 0 : 2, speed: isPlayer ? 120 : 70 + wave * 4, cd: 0, isPlayer,
+           hp: isPlayer ? 1 : (Math.random() < 0.25 ? 2 : 1), turn: 1 + Math.random() * 2, safe: isPlayer ? 2 : 0 };
+}
+
+function nextWave() {
+  wave++; newMap(); bullets = []; enemies = []; parts = [];
+  toSpawn = 5 + wave * 2; spawnTimer = 0.5; banner = 2;
+  player = tank(13.5 * TILE, (ROWS - 1.5) * TILE, true);
+}
+
+function restart() { score = 0; wave = 0; lives = 3; over = false; nextWave(); }
+
+function solid(px, py) {
+  const x = Math.floor(px / TILE), y = Math.floor(py / TILE);
+  if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return true;
+  const t = map[y][x];
+  return t === BRICK || t === STEEL;
+}
+
+function blocked(t, x, y) {
+  const r = 12;
+  if (solid(x - r, y - r) || solid(x + r, y - r) || solid(x - r, y + r) || solid(x + r, y + r)) return true;
+  for (const o of [player, ...enemies])
+    if (o !== t && o && Math.abs(o.x - x) < 26 && Math.abs(o.y - y) < 26) return true;
+  return false;
+}
+
+function move(t, dt) {
+  const nx = t.x + DX[t.dir] * t.speed * dt, ny = t.y + DY[t.dir] * t.speed * dt;
+  if (blocked(t, nx, ny)) return false;
+  t.x = nx; t.y = ny; return true;
+}
+
+function fire(t) {
+  if (t.cd > 0) return;
+  t.cd = t.isPlayer ? 0.35 : 1.1;
+  bullets.push({ x: t.x + DX[t.dir] * 16, y: t.y + DY[t.dir] * 16, dir: t.dir, mine: t.isPlayer });
+}
+
+function boom(x, y, color, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 6.283, s = 40 + Math.random() * 160;
+    parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.3 + Math.random() * 0.5, color });
+  }
+}
+
+function update(dt) {
+  if (over) return;
+  banner = Math.max(0, banner - dt);
+
+  // 玩家
+  player.cd -= dt; player.safe = Math.max(0, player.safe - dt);
+  const d = keys.ArrowUp || keys.KeyW ? 0 : keys.ArrowRight || keys.KeyD ? 1 : keys.ArrowDown || keys.KeyS ? 2 : keys.ArrowLeft || keys.KeyA ? 3 : -1;
+  if (d >= 0) { player.dir = d; move(player, dt); }
+  if (keys.Space) fire(player);
+
+  // 敌人出生与简单 AI：直走，撞墙或定时换方向，略微偏向玩家
+  spawnTimer -= dt;
+  if (toSpawn > 0 && enemies.length < 4 && spawnTimer <= 0) {
+    const sx = [1.5, 13.5, 24.5][rnd(3)] * TILE, e = tank(sx, 1.5 * TILE, false);
+    if (!blocked(e, e.x, e.y)) { enemies.push(e); toSpawn--; }
+    spawnTimer = 1.6;
+  }
+  for (const e of enemies) {
+    e.cd -= dt; e.turn -= dt;
+    if (!move(e, dt) || e.turn <= 0) {
+      e.turn = 0.8 + Math.random() * 2.2;
+      if (Math.random() < 0.45) {
+        const ax = player.x - e.x, ay = player.y - e.y;
+        e.dir = Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 1 : 3) : (ay > 0 ? 2 : 0);
+      } else e.dir = rnd(4);
+    }
+    if (Math.random() < dt * 0.9) fire(e);
+  }
+
+  // 子弹
+  for (const b of bullets) {
+    b.x += DX[b.dir] * 380 * dt; b.y += DY[b.dir] * 380 * dt;
+    const tx = Math.floor(b.x / TILE), ty = Math.floor(b.y / TILE);
+    if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) { b.dead = true; continue; }
+    const t = map[ty][tx];
+    if (t === BRICK) { map[ty][tx] = EMPTY; b.dead = true; boom(b.x, b.y, '#c8743c', 8); continue; }
+    if (t === STEEL) { b.dead = true; boom(b.x, b.y, '#9aa4b2', 4); continue; }
+    if (b.mine) {
+      for (const e of enemies) if (Math.abs(e.x - b.x) < 14 && Math.abs(e.y - b.y) < 14) {
+        b.dead = true;
+        if (--e.hp <= 0) { e.dead = true; score += 100; boom(e.x, e.y, '#ff6b6b', 40); }
+        else boom(b.x, b.y, '#ffd166', 10);
+        break;
+      }
+    } else if (!player.safe && Math.abs(player.x - b.x) < 14 && Math.abs(player.y - b.y) < 14) {
+      b.dead = true; boom(player.x, player.y, '#7cf29a', 50);
+      if (--lives <= 0) over = true;
+      else player = tank(13.5 * TILE, (ROWS - 1.5) * TILE, true);
+    }
+  }
+  bullets = bullets.filter(b => !b.dead);
+  enemies = enemies.filter(e => !e.dead);
+  if (toSpawn === 0 && enemies.length === 0) { score += 500; nextWave(); }
+
+  for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
+  parts = parts.filter(p => p.life > 0);
+}
+
+function updateStress(dt) {
+  // 压力模式：几千个到处反弹的粒子，用来把帧率压下去、把占用拉上来
+  const want = STRESS[stressLevel];
+  while (stress.length < want) stress.push({ x: Math.random() * W, y: Math.random() * H, vx: (Math.random() - 0.5) * 300, vy: (Math.random() - 0.5) * 300 });
+  stress.length = Math.min(stress.length, want);
+  for (const p of stress) {
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.x < 0 || p.x > W) p.vx = -p.vx;
+    if (p.y < 0 || p.y > H) p.vy = -p.vy;
+  }
+}
+
+function drawTank(t, body, dark) {
+  ctx.save(); ctx.translate(t.x, t.y); ctx.rotate(t.dir * Math.PI / 2);
+  ctx.fillStyle = dark; ctx.fillRect(-13, -13, 6, 26); ctx.fillRect(7, -13, 6, 26);   // 履带
+  ctx.fillStyle = body; ctx.fillRect(-8, -11, 16, 22);                                 // 车身
+  ctx.fillStyle = dark; ctx.beginPath(); ctx.arc(0, 1, 6, 0, 6.283); ctx.fill();       // 炮塔
+  ctx.fillRect(-2, -17, 4, 16);                                                        // 炮管
+  ctx.restore();
+}
+
+function draw() {
+  const dpr = window.devicePixelRatio || 1, cw = Math.round(innerWidth * dpr), ch = Math.round(innerHeight * dpr);
+  if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+  const s = Math.min(cw / W, ch / (H + HUD)), ox = (cw - W * s) / 2, oy = (ch - (H + HUD) * s) / 2;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#0b0e14'; ctx.fillRect(0, 0, cw, ch);
+  ctx.setTransform(s, 0, 0, s, ox, oy);
+
+  // 顶部信息条
+  ctx.fillStyle = '#f2f4f7'; ctx.font = '600 16px "Microsoft YaHei UI", sans-serif'; ctx.textBaseline = 'middle';
+  ctx.fillText(`第 ${wave} 波   得分 ${score}   生命 ${lives}   剩余敌人 ${toSpawn + enemies.length}`, 4, HUD / 2);
+  ctx.textAlign = 'right'; ctx.fillStyle = '#7cf29a';
+  ctx.fillText(`游戏内帧率 ${fps.toFixed(0)} FPS   ${frameMs.toFixed(1)} ms   限帧 ${cap || '不限'}${stressLevel ? `   压力 ${STRESS[stressLevel] / 10000} 万粒子` : ''}`, W - 4, HUD / 2);
+  ctx.textAlign = 'left';
+
+  ctx.translate(0, HUD);
+  ctx.fillStyle = '#151a24'; ctx.fillRect(0, 0, W, H);
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    const t = map[y][x], px = x * TILE, py = y * TILE;
+    if (t === BRICK) {
+      ctx.fillStyle = '#a85a2a'; ctx.fillRect(px, py, TILE, TILE);
+      ctx.fillStyle = '#c8743c'; ctx.fillRect(px + 2, py + 2, 12, 12); ctx.fillRect(px + 18, py + 2, 12, 12);
+      ctx.fillRect(px + 2, py + 18, 28, 12);
+    } else if (t === STEEL) {
+      ctx.fillStyle = '#5a6373'; ctx.fillRect(px, py, TILE, TILE);
+      ctx.fillStyle = '#9aa4b2'; ctx.fillRect(px + 5, py + 5, TILE - 10, TILE - 10);
+    }
+  }
+  ctx.fillStyle = '#5cc8ff';
+  for (const p of stress) ctx.fillRect(p.x, p.y, 2, 2);
+  for (const e of enemies) drawTank(e, e.hp > 1 ? '#ffd166' : '#ff6b6b', '#7a2e2e');
+  if (!over && (player.safe === 0 || Math.floor(player.safe * 10) % 2)) drawTank(player, '#7cf29a', '#2b5e3f');
+  ctx.fillStyle = '#f2f4f7';
+  for (const b of bullets) ctx.fillRect(b.x - 2, b.y - 2, 5, 5);
+  for (const p of parts) { ctx.globalAlpha = Math.min(1, p.life * 2); ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, 3, 3); }
+  ctx.globalAlpha = 1;
+  // 草丛画在坦克上面，坦克可以躲进去
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (map[y][x] === BUSH) {
+    ctx.fillStyle = 'rgba(46, 125, 70, 0.85)'; ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+  }
+
+  ctx.textAlign = 'center'; ctx.fillStyle = '#f2f4f7';
+  if (over) {
+    ctx.fillStyle = 'rgba(8,10,14,0.75)'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#f2f4f7'; ctx.font = '700 40px "Microsoft YaHei UI", sans-serif';
+    ctx.fillText('游戏结束', W / 2, H / 2 - 20);
+    ctx.font = '400 18px "Microsoft YaHei UI", sans-serif';
+    ctx.fillText(`得分 ${score}　按 Enter 重新开始`, W / 2, H / 2 + 24);
+  } else if (banner > 0) {
+    ctx.font = '700 36px "Microsoft YaHei UI", sans-serif';
+    ctx.fillText(`第 ${wave} 波`, W / 2, H / 2);
+  }
+  ctx.font = '400 13px "Microsoft YaHei UI", sans-serif'; ctx.fillStyle = '#b4bcc8';
+  ctx.fillText('方向键 / WASD 移动　空格 开火　F 全屏　1 限 30 帧　2 限 60 帧　3 不限帧　P 压力模式（逐级加码）', W / 2, H - 10);
+  ctx.textAlign = 'left';
+}
+
+function loop(t) {
+  requestAnimationFrame(loop);
+  // 限帧：没到时间就不画。浏览器在画面没变化时不会出帧，所以悬浮窗读到的也是限制后的帧率
+  // 用"下一帧应到的时间"累计，而不是和上一帧比间隔：这样在 75Hz 这类不能整除的屏幕上平均值也准
+  if (cap) {
+    if (t < due - 2) return;
+    due = Math.max(due + 1000 / cap, t - 1000 / cap);
+  }
+  const dt = Math.min(0.05, (t - lastDraw) / 1000);
+  lastDraw = t;
+  update(dt); updateStress(dt); draw();
+  frames++;
+  if (t - meterT >= 500) { frameMs = (t - meterT) / frames; fps = 1000 / frameMs; frames = 0; meterT = t; }
+}
+
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+  if (e.repeat) return;
+  if (e.code === 'KeyF') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  if (e.code === 'Digit1') cap = 30;
+  if (e.code === 'Digit2') cap = 60;
+  if (e.code === 'Digit3') cap = 0;
+  if (e.code === 'KeyP') stressLevel = (stressLevel + 1) % STRESS.length;
+  if (e.code.startsWith('Digit')) due = performance.now();
+  if (e.code === 'Enter' && over) restart();
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+restart();
+requestAnimationFrame(t => { lastDraw = meterT = t; requestAnimationFrame(loop); });
+</script>
+</body>
+</html>
